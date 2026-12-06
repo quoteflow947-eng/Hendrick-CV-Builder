@@ -1,8 +1,3 @@
-/**
- * Hendrick CV Builder — Data Schema
- * Single source of truth for CV shape, defaults, migrations.
- */
-
 (function () {
   'use strict';
 
@@ -37,6 +32,21 @@
     return 'cv_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
   }
 
+  function createEntry(sectionKey) {
+    const id = generateId();
+    switch (sectionKey) {
+      case 'experience': return { id, jobTitle: '', company: '', startDate: '', endDate: '', current: false, responsibilities: '', achievements: '' };
+      case 'education': return { id, institution: '', qualification: '', field: '', startDate: '', endDate: '' };
+      case 'certifications': return { id, name: '', issuer: '', date: '' };
+      case 'languages': return { id, language: '', proficiency: 'Fluent' };
+      case 'projects': return { id, name: '', description: '', url: '' };
+      case 'volunteer': return { id, role: '', organization: '', startDate: '', endDate: '', description: '' };
+      case 'awards': return { id, title: '', issuer: '', date: '', description: '' };
+      case 'references': return { id, name: '', role: '', company: '', email: '', phone: '' };
+      default: return { id };
+    }
+  }
+
   function createEmptyCV() {
     const now = Date.now();
     return {
@@ -46,14 +56,11 @@
       createdAt: now,
       updatedAt: now,
       templateId: 'classic',
-
-      personal: {
-        fullName: '', email: '', phone: '', location: '',
-        linkedin: '', website: '',
-      },
+      personal: { fullName: '', email: '', phone: '', location: '', linkedin: '', website: '' },
       summary: '',
-      experience: [],
-      education: [],
+      // Pre-populate with 1 empty entry so the user sees the input fields immediately
+      experience: [createEntry('experience')],
+      education: [createEntry('education')],
       skills: { technical: [], interpersonal: [], industry: [] },
       certifications: [],
       languages: [],
@@ -61,94 +68,70 @@
       volunteer: [],
       awards: [],
       references: [],
-
       sectionOrder: SECTION_KEYS.slice(),
-      sectionVisibility: SECTION_KEYS.reduce((acc, k) => {
-        acc[k] = true;
-        return acc;
-      }, {}),
+      sectionVisibility: SECTION_KEYS.reduce((acc, k) => { acc[k] = true; return acc; }, {}),
     };
   }
 
-  function createEntry(sectionKey) {
-    const id = generateId();
-    switch (sectionKey) {
-      case 'experience':
-        return {
-          id, jobTitle: '', company: '',
-          startDate: '', endDate: '', current: false,
-          responsibilities: '', achievements: '',
-        };
-      case 'education':
-        return { id, institution: '', qualification: '', field: '', startDate: '', endDate: '' };
-      case 'certifications':
-        return { id, name: '', issuer: '', date: '' };
-      case 'languages':
-        return { id, language: '', proficiency: 'Fluent' };
-      case 'projects':
-        return { id, name: '', description: '', url: '' };
-      case 'volunteer':
-        return { id, role: '', organization: '', startDate: '', endDate: '', description: '' };
-      case 'awards':
-        return { id, title: '', issuer: '', date: '', description: '' };
-      case 'references':
-        return { id, name: '', role: '', company: '', email: '', phone: '' };
-      default:
-        return { id };
-    }
+  function createDemoCV() {
+    const cv = createEmptyCV();
+    cv.name = 'Demo CV - Thandiwe Mkhize';
+    cv.personal = {
+      fullName: 'Thandiwe Mkhize',
+      email: 'thandiwe.mkhize@example.com',
+      phone: '+27 82 555 0123',
+      location: 'Cape Town, South Africa',
+      linkedin: 'linkedin.com/in/thandiwe',
+      website: ''
+    };
+    cv.summary = 'Dedicated marketing professional with 5+ years of experience in digital strategy and brand management. Proven track record of increasing brand engagement by 40% through targeted social media campaigns.';
+    cv.experience = [{
+      id: generateId(),
+      jobTitle: 'Marketing Manager',
+      company: 'Acme Inc.',
+      startDate: '2020-01',
+      endDate: '',
+      current: true,
+      responsibilities: 'Developed and executed digital marketing strategy.\nManaged a team of 4 junior marketers.\nOversaw a monthly budget of R50,000.',
+      achievements: 'Increased social media engagement by 40%.\nLaunched 3 successful product lines.'
+    }];
+    cv.education = [{
+      id: generateId(),
+      institution: 'University of Cape Town',
+      qualification: 'BCom Marketing',
+      field: 'Marketing',
+      startDate: '2015-02',
+      endDate: '2018-11'
+    }];
+    cv.skills = {
+      technical: ['Google Analytics', 'SEO', 'Facebook Ads', 'Excel'],
+      interpersonal: ['Leadership', 'Communication', 'Problem-solving'],
+      industry: ['Digital Strategy', 'Brand Management']
+    };
+    cv.languages = [{ id: generateId(), language: 'English', proficiency: 'Native' }, { id: generateId(), language: 'isiZulu', proficiency: 'Fluent' }];
+    return cv;
   }
 
-  /**
-   * Normalise any CV (fresh, old, or imported) to current schema shape.
-   * Runs on EVERY load and is safe to call repeatedly on the same data.
-   */
   function migrateCV(cv) {
     if (!cv || typeof cv !== 'object') return createEmptyCV();
-
     const fresh = createEmptyCV();
-
     cv = Object.assign({}, fresh, cv);
     cv.personal = Object.assign({}, fresh.personal, cv.personal || {});
     cv.skills = Object.assign({}, fresh.skills, cv.skills || {});
     cv.sectionVisibility = Object.assign({}, fresh.sectionVisibility, cv.sectionVisibility || {});
-
     cv.id = String(cv.id || generateId());
     cv.name = String(cv.name || 'Untitled CV');
     cv.summary = String(cv.summary || '');
     cv.templateId = String(cv.templateId || 'classic');
-
-    ['fullName', 'email', 'phone', 'location', 'linkedin', 'website'].forEach((k) => {
-      cv.personal[k] = String(cv.personal[k] || '');
-    });
-
-    ['technical', 'interpersonal', 'industry'].forEach((k) => {
-      if (!Array.isArray(cv.skills[k])) cv.skills[k] = [];
-    });
-
-    REPEATABLE_SECTIONS.forEach((k) => {
-      if (!Array.isArray(cv[k])) cv[k] = [];
-    });
-
-    if (!Array.isArray(cv.sectionOrder) || !cv.sectionOrder.length) {
-      cv.sectionOrder = fresh.sectionOrder.slice();
-    }
-
+    ['fullName', 'email', 'phone', 'location', 'linkedin', 'website'].forEach((k) => { cv.personal[k] = String(cv.personal[k] || ''); });
+    ['technical', 'interpersonal', 'industry'].forEach((k) => { if (!Array.isArray(cv.skills[k])) cv.skills[k] = []; });
+    REPEATABLE_SECTIONS.forEach((k) => { if (!Array.isArray(cv[k])) cv[k] = []; });
+    if (!Array.isArray(cv.sectionOrder) || !cv.sectionOrder.length) cv.sectionOrder = fresh.sectionOrder.slice();
     if (!cv.createdAt) cv.createdAt = Date.now();
     if (!cv.updatedAt) cv.updatedAt = cv.createdAt;
-
     cv.schemaVersion = SCHEMA_VERSION;
-
     return cv;
   }
 
-  window.HendrickSchema = {
-    SCHEMA_VERSION,
-    SECTION_KEYS,
-    SECTION_LABELS,
-    REPEATABLE_SECTIONS,
-    generateId,
-    createEmptyCV,
-    createEntry,
-    migrateCV,
-  };
+  window.HendrickSchema = { SCHEMA_VERSION, SECTION_KEYS, SECTION_LABELS, REPEATABLE_SECTIONS, generateId, createEmptyCV, createEntry, createDemoCV, migrateCV };
 })();
